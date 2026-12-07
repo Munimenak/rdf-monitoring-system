@@ -1,28 +1,43 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import DemoBadge from "@/components/DemoBadge";
-import { demoLoggerData } from "@/lib/demo-data";
+import { useState, useEffect, useMemo } from "react";
 
 export default function DataLoggerPage() {
+  const [data, setData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 5;
 
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const response = await fetch("/api/telemetry");
+        const result = await response.json();
+        setData(result);
+      } catch (error) {
+        console.error("Gagal mengambil data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
   const filtered = useMemo(() => {
-    return demoLoggerData.filter((row) =>
+    return data.filter((row) =>
       Object.values(row).some((val) =>
         String(val).toLowerCase().includes(search.toLowerCase())
       )
     );
-  }, [search]);
+  }, [search, data]);
 
   const totalPages = Math.ceil(filtered.length / pageSize);
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const exportCSV = () => {
     const headers = ["Tanggal/Waktu", "Level Kotor", "Level Bersih", "Motor", "Pompa", "Backwash", "Arus Motor", "Arus Pompa", "Sistem"];
-    const rows = filtered.map((r) => [r.timestamp, r.dirtyLevel, r.cleanLevel, r.motor, r.pump, r.backwash, r.motorCurrent, r.pumpCurrent, r.system]);
+    const rows = filtered.map((r) => [r.created_at, r.dirty_level, r.clean_level, r.motor_status, r.pump_status, r.backwash_status, r.motor_current, r.pump_current, r.system_status]);
     const csvContent = [headers, ...rows].map((e) => e.join(",")).join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
@@ -31,11 +46,13 @@ export default function DataLoggerPage() {
     link.click();
   };
 
+  if (loading) return <div className="p-8 text-center text-gray-600">Memuat data...</div>;
+
   return (
     <div>
       <div className="flex items-center gap-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Data Logger</h1>
-        <DemoBadge />
+        <span className="inline-block bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded">LIVE</span>
       </div>
 
       <div className="flex flex-col md:flex-row gap-4 mb-4">
@@ -67,17 +84,17 @@ export default function DataLoggerPage() {
             </tr>
           </thead>
           <tbody>
-            {paginated.map((row) => (
-              <tr key={row.id} className="border-t">
-                <td className="p-3">{row.timestamp}</td>
-                <td className="p-3">{row.dirtyLevel}%</td>
-                <td className="p-3">{row.cleanLevel}%</td>
-                <td className="p-3">{row.motor}</td>
-                <td className="p-3">{row.pump}</td>
-                <td className="p-3">{row.backwash}</td>
-                <td className="p-3">{row.motorCurrent}A</td>
-                <td className="p-3">{row.pumpCurrent}A</td>
-                <td className="p-3">{row.system}</td>
+            {paginated.map((row, index) => (
+              <tr key={row.id || index} className="border-t">
+                <td className="p-3">{new Date(row.created_at).toLocaleString("id-ID")}</td>
+                <td className="p-3">{row.dirty_level}%</td>
+                <td className="p-3">{row.clean_level}%</td>
+                <td className="p-3">{row.motor_status}</td>
+                <td className="p-3">{row.pump_status}</td>
+                <td className="p-3">{row.backwash_status}</td>
+                <td className="p-3">{row.motor_current}A</td>
+                <td className="p-3">{row.pump_current}A</td>
+                <td className="p-3">{row.system_status}</td>
               </tr>
             ))}
           </tbody>
